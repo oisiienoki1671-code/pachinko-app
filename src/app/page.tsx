@@ -20,9 +20,10 @@ export default function Home() {
   const [payout, setPayout] = useState("");
 
   const [history, setHistory] = useState<PachinkoRecord[]>([]);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   // ----------------------------
-  // 読み込み（安全版）
+  // 読み込み
   // ----------------------------
   useEffect(() => {
     const saved = localStorage.getItem("pachinko-history");
@@ -50,8 +51,32 @@ export default function Home() {
   // 保存処理
   // ----------------------------
   const handleSave = () => {
-    if (!date || !machine) return;
+  if (!date || !machine) return;
 
+  if (editingId !== null) {
+    const updated = history.map((item) =>
+      item.id === editingId
+        ? {
+            ...item,
+            date,
+            hall,
+            machine,
+            investment: Number(investment || 0),
+            payout: Number(payout || 0),
+            profit:
+              Number(payout || 0) - Number(investment || 0),
+          }
+        : item
+    );
+
+    setHistory(updated);
+    localStorage.setItem(
+      "pachinko-history",
+      JSON.stringify(updated)
+    );
+
+    setEditingId(null);
+  } else {
     const newRecord: PachinkoRecord = {
       id: Date.now(),
       date,
@@ -59,22 +84,46 @@ export default function Home() {
       machine,
       investment: Number(investment || 0),
       payout: Number(payout || 0),
-      profit,
+      profit:
+        Number(payout || 0) - Number(investment || 0),
     };
 
     const updated = [newRecord, ...history];
 
     setHistory(updated);
-    localStorage.setItem("pachinko-history", JSON.stringify(updated));
+    localStorage.setItem(
+      "pachinko-history",
+      JSON.stringify(updated)
+    );
+  }
 
-    // フォームリセット
-    setDate("");
-    setHall("");
-    setMachine("");
-    setInvestment("");
-    setPayout("");
+  setDate("");
+  setHall("");
+  setMachine("");
+  setInvestment("");
+  setPayout("");
+};
+
+
+  // ----------------------------
+  // 削除処理
+  // ----------------------------
+  const handleDelete = (id: number) => {
+    const updated = history.filter((item) => item.id !== id);
+
+    setHistory(updated);
+    localStorage.setItem("pachinko-history", JSON.stringify(updated));
   };
 
+  const handleEdit = (item: PachinkoRecord) => {
+  setEditingId(item.id);
+
+  setDate(item.date);
+  setHall(item.hall);
+  setMachine(item.machine);
+  setInvestment(item.investment.toString());
+  setPayout(item.payout.toString());
+};
   // ----------------------------
   // 合計収支
   // ----------------------------
@@ -86,7 +135,6 @@ export default function Home() {
         🎰 パチンコ・スロット収支
       </h1>
 
-      {/* 入力フォーム */}
       <input
         className="border p-2 w-full mb-2"
         type="date"
@@ -124,39 +172,76 @@ export default function Home() {
         onChange={(e) => setPayout(e.target.value)}
       />
 
-      {/* その場収支 */}
       <div className="font-bold mb-3">
-        収支：{profit.toLocaleString()}円
+        今回の収支：{profit.toLocaleString()}円
       </div>
 
-      {/* 保存ボタン */}
       <button
-        onClick={handleSave}
-        className="bg-blue-600 text-white w-full p-2 rounded mb-4"
-      >
-        保存
-      </button>
+  onClick={handleSave}
+  className="bg-blue-600 text-white w-full p-2 rounded mb-4"
+>
+  {editingId !== null ? "更新" : "保存"}
+</button>
 
-      {/* 合計 */}
       <div className="font-bold mb-4">
         合計収支：{totalProfit.toLocaleString()}円
       </div>
 
-      {/* 履歴 */}
-      <div className="space-y-2">
-        {history.map((item) => (
-          <div key={item.id} className="border p-2 rounded">
-            <div className="text-sm text-gray-600">{item.date}</div>
-            <div>{item.hall} / {item.machine}</div>
-            <div
-              className={
-                item.profit >= 0 ? "text-green-600" : "text-red-600"
-              }
-            >
-              {item.profit.toLocaleString()}円
-            </div>
+      <div className="space-y-3">
+        {history.length === 0 ? (
+          <div className="text-gray-500 text-center">
+            まだ履歴がありません
           </div>
-        ))}
+        ) : (
+          history.map((item) => (
+            <div
+              key={item.id}
+              className="border rounded p-3 shadow"
+            >
+              <div className="text-sm text-gray-500">
+                {item.date}
+              </div>
+
+              <div className="font-semibold">
+                {item.hall} / {item.machine}
+              </div>
+
+              <div>
+                投資：{item.investment.toLocaleString()}円
+              </div>
+
+              <div>
+                回収：{item.payout.toLocaleString()}円
+              </div>
+
+              <div
+                className={
+                  item.profit >= 0
+                    ? "text-green-600 font-bold"
+                    : "text-red-600 font-bold"
+                }
+              >
+                収支：{item.profit.toLocaleString()}円
+              </div>
+
+               <div className="mt-2 flex gap-2">
+                <button
+                  onClick={() => handleEdit(item)}
+                  className="bg-yellow-500 text-white px-3 py-1 rounded hover:bg-yellow-600"
+                >
+                  編集
+                </button>
+
+                <button
+                  onClick={() => handleDelete(item.id)}
+                  className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600"
+                >
+                  削除
+                </button>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </main>
   );
